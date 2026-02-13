@@ -1,0 +1,202 @@
+@model List<LedgerX.Models.Category>
+@{
+    ViewData["Title"] = "หมวดหมู่";
+    var incomeCategories = Model.Where(c => c.Type == LedgerX.Models.CategoryType.Income).ToList();
+    var expenseCategories = Model.Where(c => c.Type == LedgerX.Models.CategoryType.Expense).ToList();
+    string[] icons = { "bi-tag", "bi-cash-coin", "bi-laptop", "bi-shop", "bi-cup-hot", "bi-car-front", "bi-house", "bi-lightning", "bi-bag", "bi-heart-pulse", "bi-credit-card", "bi-gift", "bi-phone", "bi-book", "bi-music-note", "bi-controller", "bi-three-dots" };
+}
+
+<div class="page-header">
+    <h4><i class="bi bi-tags me-2"></i>หมวดหมู่</h4>
+    <button class="btn btn-primary btn-sm" onclick="openModal()">
+        <i class="bi bi-plus-lg me-1"></i>เพิ่มหมวดหมู่
+    </button>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#incomeTab">รายรับ (@incomeCategories.Count)</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#expenseTab">รายจ่าย (@expenseCategories.Count)</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="incomeTab">
+        <div class="row g-2">
+            @foreach (var cat in incomeCategories)
+            {
+                <div class="col-md-4 col-lg-3">
+                    <div class="card p-3">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi @cat.Icon fs-5" style="color:@cat.Color;"></i>
+                                <span class="fw-500">@cat.Name</span>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-dark py-0 px-1" onclick="editItem(@cat.Id)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteItem(@cat.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if (!incomeCategories.Any())
+            {
+                <div class="col-12 text-center text-muted py-4">ไม่มีหมวดหมู่รายรับ</div>
+            }
+        </div>
+    </div>
+    <div class="tab-pane fade" id="expenseTab">
+        <div class="row g-2">
+            @foreach (var cat in expenseCategories)
+            {
+                <div class="col-md-4 col-lg-3">
+                    <div class="card p-3">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi @cat.Icon fs-5" style="color:@cat.Color;"></i>
+                                <span class="fw-500">@cat.Name</span>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-dark py-0 px-1" onclick="editItem(@cat.Id)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteItem(@cat.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if (!expenseCategories.Any())
+            {
+                <div class="col-12 text-center text-muted py-4">ไม่มีหมวดหมู่รายจ่าย</div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="categoryForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="formId" name="Id" />
+                <div class="modal-header">
+                    <h6 class="modal-title" id="modalTitle">เพิ่มหมวดหมู่</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">ชื่อหมวดหมู่</label>
+                            <input type="text" class="form-control" id="formName" name="Name" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">ประเภท</label>
+                            <select class="form-select" id="formType" name="Type">
+                                <option value="0">รายรับ</option>
+                                <option value="1">รายจ่าย</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">สี</label>
+                            <input type="color" class="form-control form-control-color w-100" id="formColor" name="Color" value="#000000" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">ไอคอน</label>
+                            <div class="d-flex flex-wrap gap-2" id="iconPicker">
+                                @foreach (var icon in icons)
+                                {
+                                    <button type="button" class="btn btn-outline-dark btn-sm icon-btn" data-icon="@icon" onclick="selectIcon(this)">
+                                        <i class="bi @icon"></i>
+                                    </button>
+                                }
+                            </div>
+                            <input type="hidden" id="formIcon" name="Icon" value="bi-tag" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modal = new bootstrap.Modal(document.getElementById('formModal'));
+        let editMode = false;
+
+        function openModal() {
+            editMode = false;
+            document.getElementById('modalTitle').textContent = 'เพิ่มหมวดหมู่';
+            document.getElementById('categoryForm').reset();
+            document.getElementById('formId').value = '';
+            document.getElementById('formIcon').value = 'bi-tag';
+            document.querySelectorAll('.icon-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector('.icon-btn[data-icon="bi-tag"]')?.classList.add('active');
+            modal.show();
+        }
+
+        function selectIcon(btn) {
+            document.querySelectorAll('.icon-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('formIcon').value = btn.dataset.icon;
+        }
+
+        async function editItem(id) {
+            const res = await fetch(`/Category/Get/${id}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            editMode = true;
+            document.getElementById('modalTitle').textContent = 'แก้ไขหมวดหมู่';
+            document.getElementById('formId').value = data.id;
+            document.getElementById('formName').value = data.name;
+            document.getElementById('formType').value = data.type;
+            document.getElementById('formColor').value = data.color;
+            document.getElementById('formIcon').value = data.icon;
+            document.querySelectorAll('.icon-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.icon === data.icon);
+            });
+            modal.show();
+        }
+
+        async function deleteItem(id) {
+            if (!confirm('ต้องการลบหมวดหมู่นี้?')) return;
+            const token = getAntiForgeryToken();
+            const res = await fetch(`/Category/Delete/${id}`, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token }
+            });
+            if (res.ok) location.reload();
+            else showToast('ไม่สามารถลบได้ มีรายการใช้งานอยู่', 'error');
+        }
+
+        document.getElementById('categoryForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const form = new FormData(this);
+            const url = editMode ? '/Category/Edit' : '/Category/Create';
+            const token = getAntiForgeryToken();
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: form
+            });
+            if (res.ok) {
+                modal.hide();
+                location.reload();
+            }
+        });
+    </script>
+}

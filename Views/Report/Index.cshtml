@@ -1,0 +1,90 @@
+@model LedgerX.ViewModels.Report.ReportResultViewModel
+@{
+    ViewData["Title"] = "รายงาน";
+}
+
+<div class="page-header">
+    <h4><i class="bi bi-file-earmark-bar-graph me-2"></i>รายงาน</h4>
+    <div class="d-flex gap-2">
+        <a href="/Report/ExportPdf?DateFrom=@Model.Filter.DateFrom.ToString("yyyy-MM-dd")&DateTo=@Model.Filter.DateTo.ToString("yyyy-MM-dd")&GroupBy=@Model.Filter.GroupBy&CategoryId=@Model.Filter.CategoryId"
+           class="btn btn-outline-dark btn-sm">
+            <i class="bi bi-file-pdf me-1"></i>PDF
+        </a>
+        <a href="/Report/ExportExcel?DateFrom=@Model.Filter.DateFrom.ToString("yyyy-MM-dd")&DateTo=@Model.Filter.DateTo.ToString("yyyy-MM-dd")&GroupBy=@Model.Filter.GroupBy&CategoryId=@Model.Filter.CategoryId"
+           class="btn btn-outline-dark btn-sm">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+    </div>
+</div>
+
+<form method="get" asp-action="Index">
+    <div class="filter-bar">
+        <input type="date" class="form-control form-control-sm" name="DateFrom" value="@Model.Filter.DateFrom.ToString("yyyy-MM-dd")" />
+        <span class="text-muted">ถึง</span>
+        <input type="date" class="form-control form-control-sm" name="DateTo" value="@Model.Filter.DateTo.ToString("yyyy-MM-dd")" />
+        <select class="form-select form-select-sm" name="GroupBy">
+            <option value="daily" selected="@(Model.Filter.GroupBy == "daily")">รายวัน</option>
+            <option value="monthly" selected="@(Model.Filter.GroupBy == "monthly")">รายเดือน</option>
+            <option value="yearly" selected="@(Model.Filter.GroupBy == "yearly")">รายปี</option>
+        </select>
+        <select class="form-select form-select-sm" name="CategoryId">
+            <option value="">ทุกหมวดหมู่</option>
+            @foreach (var cat in Model.Categories)
+            {
+                <option value="@cat.Id" selected="@(Model.Filter.CategoryId == cat.Id)">@cat.Name</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-dark btn-sm"><i class="bi bi-funnel"></i></button>
+    </div>
+</form>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">รายรับรวม</div>
+            <div class="stat-value text-income">@Model.TotalIncome.ToString("N2")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">รายจ่ายรวม</div>
+            <div class="stat-value text-expense">@Model.TotalExpense.ToString("N2")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">คงเหลือ</div>
+            <div class="stat-value @(Model.Balance >= 0 ? "text-income" : "text-danger")">@Model.Balance.ToString("N2")</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-container">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>ช่วงเวลา</th>
+                    <th class="text-end">รายรับ</th>
+                    <th class="text-end">รายจ่าย</th>
+                    <th class="text-end">คงเหลือ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Rows.Any())
+                {
+                    <tr><td colspan="4" class="text-center text-muted py-4">ไม่มีข้อมูล</td></tr>
+                }
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td>@row.Period</td>
+                        <td class="text-end text-money text-income">@row.Income.ToString("N2")</td>
+                        <td class="text-end text-money text-expense">@row.Expense.ToString("N2")</td>
+                        <td class="text-end text-money fw-500 @(row.Balance >= 0 ? "" : "text-danger")">@row.Balance.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

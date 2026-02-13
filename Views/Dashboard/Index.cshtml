@@ -1,0 +1,182 @@
+@model LedgerX.ViewModels.Dashboard.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="page-header">
+    <h4><i class="bi bi-speedometer2 me-2"></i>Dashboard</h4>
+    <div class="d-flex gap-2 align-items-center">
+        <select id="monthSelect" class="form-select form-select-sm" style="width:auto;">
+            @for (int i = 1; i <= 12; i++)
+            {
+                <option value="@i" selected="@(Model.Month == i)">@(new DateTime(2000, i, 1).ToString("MMMM", new System.Globalization.CultureInfo("th-TH")))</option>
+            }
+        </select>
+        <select id="yearSelect" class="form-select form-select-sm" style="width:auto;">
+            @for (int y = DateTime.Today.Year; y >= DateTime.Today.Year - 5; y--)
+            {
+                <option value="@y" selected="@(Model.Year == y)">@y</option>
+            }
+        </select>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">รายรับเดือนนี้</div>
+            <div class="stat-value text-income" id="totalIncome">@Model.TotalIncome.ToString("N2")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">รายจ่ายเดือนนี้</div>
+            <div class="stat-value text-expense" id="totalExpense">@Model.TotalExpense.ToString("N2")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">คงเหลือ</div>
+            <div class="stat-value @(Model.ProfitLoss >= 0 ? "text-income" : "text-danger")" id="profitLoss">@Model.ProfitLoss.ToString("N2")</div>
+        </div>
+    </div>
+</div>
+
+@if (Model.BudgetAlerts.Any())
+{
+    <div class="card mb-3">
+        <div class="card-body py-2 px-3">
+            <small class="fw-500"><i class="bi bi-exclamation-triangle me-1"></i>แจ้งเตือนงบประมาณ</small>
+            <div class="d-flex flex-wrap gap-2 mt-1">
+                @foreach (var alert in Model.BudgetAlerts)
+                {
+                    <span class="badge @(alert.Status == "over" ? "bg-danger" : "bg-secondary")">
+                        @alert.CategoryName: @alert.Spent.ToString("N0")/@alert.MonthlyLimit.ToString("N0")
+                    </span>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header py-2 px-3">
+                <small class="fw-500">สัดส่วนรายจ่าย</small>
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center" style="min-height:280px;">
+                @if (Model.ExpenseBreakdown.Any())
+                {
+                    <canvas id="pieChart"></canvas>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">ไม่มีข้อมูลรายจ่าย</p>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header py-2 px-3">
+                <small class="fw-500">แนวโน้มรายเดือน (12 เดือน)</small>
+            </div>
+            <div class="card-body" style="min-height:280px;">
+                <canvas id="lineChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        const pieData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ExpenseBreakdown));
+        const trendData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyTrends));
+
+        if (pieData.length > 0) {
+            new Chart(document.getElementById('pieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: pieData.map(d => d.label),
+                    datasets: [{
+                        data: pieData.map(d => d.value),
+                        backgroundColor: pieData.map((d, i) => {
+                            const shades = ['#000', '#333', '#555', '#777', '#999', '#bbb', '#ddd'];
+                            return d.color !== '#000000' ? d.color : shades[i % shades.length];
+                        }),
+                        borderWidth: 1,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { font: { family: 'Kanit', size: 11 }, padding: 12 }
+                        }
+                    }
+                }
+            });
+        }
+
+        new Chart(document.getElementById('lineChart'), {
+            type: 'line',
+            data: {
+                labels: trendData.map(d => d.label),
+                datasets: [
+                    {
+                        label: 'รายรับ',
+                        data: trendData.map(d => d.income),
+                        borderColor: '#000',
+                        backgroundColor: 'rgba(0,0,0,0.05)',
+                        fill: true,
+                        tension: 0.3,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    },
+                    {
+                        label: 'รายจ่าย',
+                        data: trendData.map(d => d.expense),
+                        borderColor: '#999',
+                        backgroundColor: 'rgba(153,153,153,0.05)',
+                        fill: true,
+                        tension: 0.3,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { font: { family: 'Kanit', size: 11 } }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { font: { family: 'Kanit', size: 10 } }
+                    },
+                    x: {
+                        ticks: { font: { family: 'Kanit', size: 10 } }
+                    }
+                }
+            }
+        });
+
+        document.getElementById('monthSelect').addEventListener('change', navigateDashboard);
+        document.getElementById('yearSelect').addEventListener('change', navigateDashboard);
+
+        function navigateDashboard() {
+            const m = document.getElementById('monthSelect').value;
+            const y = document.getElementById('yearSelect').value;
+            window.location.href = `/Dashboard?month=${m}&year=${y}`;
+        }
+    </script>
+}

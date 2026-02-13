@@ -1,0 +1,241 @@
+@model List<LedgerX.Models.Debt>
+@{
+    ViewData["Title"] = "หนี้สิน";
+    int? statusFilter = ViewBag.StatusFilter;
+    string[] statusLabels = { "ยังไม่จ่าย", "จ่ายบางส่วน", "ปิดหนี้แล้ว" };
+    string[] statusBadge = { "bg-dark", "bg-secondary", "bg-light text-dark border" };
+}
+
+<div class="page-header">
+    <h4><i class="bi bi-credit-card-2-back me-2"></i>หนี้สิน</h4>
+    <button class="btn btn-primary btn-sm" onclick="openModal()">
+        <i class="bi bi-plus-lg me-1"></i>เพิ่มหนี้
+    </button>
+</div>
+
+<div class="filter-bar">
+    <select id="filterStatus" class="form-select form-select-sm" onchange="applyFilter()">
+        <option value="" selected="@(!statusFilter.HasValue)">ทั้งหมด</option>
+        <option value="0" selected="@(statusFilter == 0)">ยังไม่จ่าย</option>
+        <option value="1" selected="@(statusFilter == 1)">จ่ายบางส่วน</option>
+        <option value="2" selected="@(statusFilter == 2)">ปิดหนี้แล้ว</option>
+    </select>
+    <div class="ms-auto">
+        <strong class="text-money">คงเหลือรวม: @Model.Where(d => d.Status != LedgerX.Models.DebtStatus.Paid).Sum(d => d.RemainingAmount).ToString("N2") บาท</strong>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-container">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>เจ้าหนี้</th>
+                    <th class="text-end">ยอดรวม</th>
+                    <th class="text-end">คงเหลือ</th>
+                    <th>ครบกำหนด</th>
+                    <th>สถานะ</th>
+                    <th style="width:120px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">ไม่มีข้อมูลหนี้สิน</td></tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td class="fw-500">@item.CreditorName</td>
+                        <td class="text-end text-money">@item.TotalAmount.ToString("N2")</td>
+                        <td class="text-end text-money fw-500">@item.RemainingAmount.ToString("N2")</td>
+                        <td>
+                            @item.DueDate.ToString("dd/MM/yy")
+                            @if (item.DueDate < DateTime.Today && item.Status != LedgerX.Models.DebtStatus.Paid)
+                            {
+                                <i class="bi bi-exclamation-triangle text-danger ms-1"></i>
+                            }
+                        </td>
+                        <td><span class="badge @statusBadge[(int)item.Status]">@statusLabels[(int)item.Status]</span></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                @if (item.Status != LedgerX.Models.DebtStatus.Paid)
+                                {
+                                    <button class="btn btn-sm btn-outline-dark py-0 px-1" onclick="openPayment(@item.Id)" title="ชำระเงิน">
+                                        <i class="bi bi-cash"></i>
+                                    </button>
+                                }
+                                <button class="btn btn-sm btn-outline-dark py-0 px-1" onclick="editItem(@item.Id)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteItem(@item.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="debtForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="formId" name="Id" />
+                <div class="modal-header">
+                    <h6 class="modal-title" id="modalTitle">เพิ่มหนี้</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">ชื่อเจ้าหนี้</label>
+                            <input type="text" class="form-control" id="formCreditor" name="CreditorName" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">จำนวนเงิน</label>
+                            <input type="number" class="form-control" id="formAmount" name="TotalAmount" step="0.01" min="0.01" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">วันครบกำหนด</label>
+                            <input type="date" class="form-control" id="formDueDate" name="DueDate" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">หมายเหตุ</label>
+                            <input type="text" class="form-control" id="formNotes" name="Notes" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="paymentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="paymentForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="payDebtId" name="DebtId" />
+                <div class="modal-header">
+                    <h6 class="modal-title">ชำระเงิน</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">จำนวนเงิน</label>
+                            <input type="number" class="form-control" name="Amount" step="0.01" min="0.01" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">วันที่จ่าย</label>
+                            <input type="date" class="form-control" name="PaidDate" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">หมายเหตุ</label>
+                            <input type="text" class="form-control" name="Notes" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const debtModal = new bootstrap.Modal(document.getElementById('formModal'));
+        const payModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+        let editMode = false;
+
+        function openModal() {
+            editMode = false;
+            document.getElementById('modalTitle').textContent = 'เพิ่มหนี้';
+            document.getElementById('debtForm').reset();
+            document.getElementById('formId').value = '';
+            document.getElementById('formDueDate').value = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+            debtModal.show();
+        }
+
+        function openPayment(id) {
+            document.getElementById('paymentForm').reset();
+            document.getElementById('payDebtId').value = id;
+            document.querySelector('#paymentForm input[name="PaidDate"]').value = new Date().toISOString().split('T')[0];
+            payModal.show();
+        }
+
+        async function editItem(id) {
+            const res = await fetch(`/Debt/Get/${id}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            editMode = true;
+            document.getElementById('modalTitle').textContent = 'แก้ไขหนี้';
+            document.getElementById('formId').value = data.id;
+            document.getElementById('formCreditor').value = data.creditorName;
+            document.getElementById('formAmount').value = data.totalAmount;
+            document.getElementById('formDueDate').value = data.dueDate;
+            document.getElementById('formNotes').value = data.notes || '';
+            debtModal.show();
+        }
+
+        async function deleteItem(id) {
+            if (!confirm('ต้องการลบหนี้นี้?')) return;
+            const token = getAntiForgeryToken();
+            const res = await fetch(`/Debt/Delete/${id}`, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token }
+            });
+            if (res.ok) location.reload();
+        }
+
+        document.getElementById('debtForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const form = new FormData(this);
+            const url = editMode ? '/Debt/Edit' : '/Debt/Create';
+            const token = getAntiForgeryToken();
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: form
+            });
+            if (res.ok) {
+                debtModal.hide();
+                location.reload();
+            }
+        });
+
+        document.getElementById('paymentForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const form = new FormData(this);
+            const token = getAntiForgeryToken();
+            const res = await fetch('/Debt/AddPayment', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: form
+            });
+            if (res.ok) {
+                payModal.hide();
+                location.reload();
+            }
+        });
+
+        function applyFilter() {
+            const s = document.getElementById('filterStatus').value;
+            let url = '/Debt';
+            if (s) url += `?status=${s}`;
+            window.location.href = url;
+        }
+    </script>
+}

@@ -1,0 +1,241 @@
+@model List<LedgerX.Models.Expense>
+@{
+    ViewData["Title"] = "รายจ่าย";
+    var categories = ViewBag.Categories as List<LedgerX.Models.Category> ?? new();
+    int month = ViewBag.Month;
+    int year = ViewBag.Year;
+    int? categoryId = ViewBag.CategoryId;
+    string[] channels = { "เงินสด", "โอน", "บัตรเครดิต" };
+}
+
+<div class="page-header">
+    <h4><i class="bi bi-cart-dash me-2"></i>รายจ่าย</h4>
+    <button class="btn btn-primary btn-sm" onclick="openModal()">
+        <i class="bi bi-plus-lg me-1"></i>เพิ่มรายจ่าย
+    </button>
+</div>
+
+<div class="filter-bar">
+    <select id="filterMonth" class="form-select form-select-sm">
+        @for (int i = 1; i <= 12; i++)
+        {
+            <option value="@i" selected="@(month == i)">@(new DateTime(2000, i, 1).ToString("MMMM", new System.Globalization.CultureInfo("th-TH")))</option>
+        }
+    </select>
+    <select id="filterYear" class="form-select form-select-sm">
+        @for (int y = DateTime.Today.Year; y >= DateTime.Today.Year - 5; y--)
+        {
+            <option value="@y" selected="@(year == y)">@y</option>
+        }
+    </select>
+    <select id="filterCategory" class="form-select form-select-sm">
+        <option value="">ทุกหมวดหมู่</option>
+        @foreach (var cat in categories)
+        {
+            <option value="@cat.Id" selected="@(categoryId == cat.Id)">@cat.Name</option>
+        }
+    </select>
+    <button class="btn btn-outline-dark btn-sm" onclick="applyFilter()">
+        <i class="bi bi-funnel"></i>
+    </button>
+    <div class="ms-auto">
+        <strong class="text-money">รวม: @Model.Sum(e => e.Amount).ToString("N2") บาท</strong>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-container">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>วันที่</th>
+                    <th>หมวดหมู่</th>
+                    <th>ช่องทาง</th>
+                    <th class="text-end">จำนวนเงิน</th>
+                    <th>หมายเหตุ</th>
+                    <th class="d-none d-md-table-cell">ใบเสร็จ</th>
+                    <th style="width:80px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">ไม่มีข้อมูลรายจ่าย</td></tr>
+                }
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Date.ToString("dd/MM/yy")</td>
+                        <td>
+                            <i class="bi @item.Category.Icon me-1" style="color:@item.Category.Color;"></i>
+                            @item.Category.Name
+                        </td>
+                        <td>@channels[(int)item.PaymentChannel]</td>
+                        <td class="text-end text-money fw-500">@item.Amount.ToString("N2")</td>
+                        <td class="text-muted">@(item.Notes ?? "-")</td>
+                        <td class="d-none d-md-table-cell">
+                            @if (!string.IsNullOrEmpty(item.ReceiptPath))
+                            {
+                                <a href="@item.ReceiptPath" target="_blank" class="text-dark"><i class="bi bi-image"></i></a>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-dark py-0 px-1" onclick="editItem(@item.Id)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteItem(@item.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="expenseForm" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="formId" name="Id" />
+                <div class="modal-header">
+                    <h6 class="modal-title" id="modalTitle">เพิ่มรายจ่าย</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">วันที่</label>
+                            <input type="date" class="form-control" id="formDate" name="Date" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">จำนวนเงิน</label>
+                            <input type="number" class="form-control" id="formAmount" name="Amount" step="0.01" min="0.01" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">หมวดหมู่</label>
+                            <select class="form-select" id="formCategory" name="CategoryId" required>
+                                <option value="">เลือก...</option>
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat.Id">@cat.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">ช่องทางจ่าย</label>
+                            <select class="form-select" id="formChannel" name="PaymentChannel">
+                                <option value="0">เงินสด</option>
+                                <option value="1">โอน</option>
+                                <option value="2">บัตรเครดิต</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">หมายเหตุ</label>
+                            <input type="text" class="form-control" id="formNotes" name="Notes" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">แนบใบเสร็จ</label>
+                            <input type="file" class="form-control" id="formReceipt" name="receipt" accept=".jpg,.jpeg,.png,.webp" />
+                            <div id="receiptPreview" class="mt-2" style="display:none;">
+                                <img id="receiptImg" src="" alt="receipt" style="max-height:100px;border-radius:4px;" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modal = new bootstrap.Modal(document.getElementById('formModal'));
+        let editMode = false;
+
+        function openModal() {
+            editMode = false;
+            document.getElementById('modalTitle').textContent = 'เพิ่มรายจ่าย';
+            document.getElementById('expenseForm').reset();
+            document.getElementById('formId').value = '';
+            document.getElementById('formDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('receiptPreview').style.display = 'none';
+            modal.show();
+        }
+
+        async function editItem(id) {
+            const res = await fetch(`/Expense/Get/${id}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            editMode = true;
+            document.getElementById('modalTitle').textContent = 'แก้ไขรายจ่าย';
+            document.getElementById('formId').value = data.id;
+            document.getElementById('formDate').value = data.date;
+            document.getElementById('formAmount').value = data.amount;
+            document.getElementById('formCategory').value = data.categoryId;
+            document.getElementById('formChannel').value = data.paymentChannel;
+            document.getElementById('formNotes').value = data.notes || '';
+            if (data.receiptPath) {
+                document.getElementById('receiptImg').src = data.receiptPath;
+                document.getElementById('receiptPreview').style.display = 'block';
+            } else {
+                document.getElementById('receiptPreview').style.display = 'none';
+            }
+            modal.show();
+        }
+
+        async function deleteItem(id) {
+            if (!confirm('ต้องการลบรายการนี้?')) return;
+            const token = getAntiForgeryToken();
+            const res = await fetch(`/Expense/Delete/${id}`, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token }
+            });
+            if (res.ok) location.reload();
+        }
+
+        document.getElementById('expenseForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const form = new FormData(this);
+            const url = editMode ? '/Expense/Edit' : '/Expense/Create';
+            const token = getAntiForgeryToken();
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: form
+            });
+            if (res.ok) {
+                modal.hide();
+                location.reload();
+            }
+        });
+
+        document.getElementById('formReceipt').addEventListener('change', function () {
+            if (this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    document.getElementById('receiptImg').src = e.target.result;
+                    document.getElementById('receiptPreview').style.display = 'block';
+                };
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+
+        function applyFilter() {
+            const m = document.getElementById('filterMonth').value;
+            const y = document.getElementById('filterYear').value;
+            const c = document.getElementById('filterCategory').value;
+            let url = `/Expense?month=${m}&year=${y}`;
+            if (c) url += `&categoryId=${c}`;
+            window.location.href = url;
+        }
+    </script>
+}

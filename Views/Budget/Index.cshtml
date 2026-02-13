@@ -1,0 +1,157 @@
+@model List<LedgerX.ViewModels.Budget.BudgetStatusViewModel>
+@{
+    ViewData["Title"] = "งบประมาณ";
+    var categories = ViewBag.Categories as List<LedgerX.Models.Category> ?? new();
+    int month = ViewBag.Month;
+    int year = ViewBag.Year;
+}
+
+<div class="page-header">
+    <h4><i class="bi bi-pie-chart me-2"></i>งบประมาณ</h4>
+    <button class="btn btn-primary btn-sm" onclick="openModal()">
+        <i class="bi bi-plus-lg me-1"></i>ตั้งงบประมาณ
+    </button>
+</div>
+
+<div class="filter-bar">
+    <select id="filterMonth" class="form-select form-select-sm">
+        @for (int i = 1; i <= 12; i++)
+        {
+            <option value="@i" selected="@(month == i)">@(new DateTime(2000, i, 1).ToString("MMMM", new System.Globalization.CultureInfo("th-TH")))</option>
+        }
+    </select>
+    <select id="filterYear" class="form-select form-select-sm">
+        @for (int y = DateTime.Today.Year; y >= DateTime.Today.Year - 5; y--)
+        {
+            <option value="@y" selected="@(year == y)">@y</option>
+        }
+    </select>
+    <button class="btn btn-outline-dark btn-sm" onclick="applyFilter()"><i class="bi bi-funnel"></i></button>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="text-center text-muted py-5">
+        <i class="bi bi-pie-chart fs-1 d-block mb-2"></i>
+        ยังไม่มีการตั้งงบประมาณ
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var b in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card p-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi @b.CategoryIcon" style="color:@b.CategoryColor;"></i>
+                            <span class="fw-500">@b.CategoryName</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteBudget(@b.Id)">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                    <div class="progress mb-2">
+                        <div class="progress-bar @b.Status"
+                             style="width:@(Math.Min(b.Percentage, 100))%"></div>
+                    </div>
+                    <div class="d-flex justify-content-between" style="font-size:0.8rem;">
+                        <span>ใช้ไป @b.Spent.ToString("N0") / @b.MonthlyLimit.ToString("N0")</span>
+                        <span class="@(b.Status == "over" ? "text-danger fw-500" : b.Status == "warning" ? "text-secondary fw-500" : "")">
+                            @b.Percentage.ToString("N0")%
+                        </span>
+                    </div>
+                    @if (b.Status == "over")
+                    {
+                        <small class="text-danger mt-1"><i class="bi bi-exclamation-triangle"></i> เกินงบ @(b.Spent - b.MonthlyLimit).ToString("N0") บาท</small>
+                    }
+                    else if (b.Status == "warning")
+                    {
+                        <small class="text-secondary mt-1"><i class="bi bi-exclamation-circle"></i> เหลือ @b.Remaining.ToString("N0") บาท</small>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<div class="modal fade" id="formModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="budgetForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Month" value="@month" />
+                <input type="hidden" name="Year" value="@year" />
+                <div class="modal-header">
+                    <h6 class="modal-title">ตั้งงบประมาณ</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">หมวดหมู่ (รายจ่าย)</label>
+                            <select class="form-select" name="CategoryId" required>
+                                <option value="">เลือก...</option>
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat.Id">@cat.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">งบประมาณ (บาท)</label>
+                            <input type="number" class="form-control" name="MonthlyLimit" step="1" min="1" required />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const modal = new bootstrap.Modal(document.getElementById('formModal'));
+
+        function openModal() {
+            document.getElementById('budgetForm').reset();
+            modal.show();
+        }
+
+        async function deleteBudget(id) {
+            if (!confirm('ต้องการลบงบประมาณนี้?')) return;
+            const token = getAntiForgeryToken();
+            const res = await fetch(`/Budget/Delete/${id}`, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token }
+            });
+            if (res.ok) location.reload();
+        }
+
+        document.getElementById('budgetForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const form = new FormData(this);
+            const token = getAntiForgeryToken();
+            const res = await fetch('/Budget/CreateOrUpdate', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: form
+            });
+            if (res.ok) {
+                modal.hide();
+                location.reload();
+            }
+        });
+
+        function applyFilter() {
+            const m = document.getElementById('filterMonth').value;
+            const y = document.getElementById('filterYear').value;
+            window.location.href = `/Budget?month=${m}&year=${y}`;
+        }
+    </script>
+}

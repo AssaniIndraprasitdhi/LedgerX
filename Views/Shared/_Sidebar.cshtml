@@ -1,0 +1,36 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<aside id="sidebar" class="sidebar bg-black text-white d-flex flex-column flex-shrink-0">
+    <nav class="nav flex-column py-2">
+        <a class="nav-link sidebar-link @(controller == "Dashboard" ? "active" : "")" asp-controller="Dashboard" asp-action="Index">
+            <i class="bi bi-speedometer2"></i>
+            <span class="sidebar-text">Dashboard</span>
+        </a>
+        <a class="nav-link sidebar-link @(controller == "Income" ? "active" : "")" asp-controller="Income" asp-action="Index">
+            <i class="bi bi-cash-stack"></i>
+            <span class="sidebar-text">รายรับ</span>
+        </a>
+        <a class="nav-link sidebar-link @(controller == "Expense" ? "active" : "")" asp-controller="Expense" asp-action="Index">
+            <i class="bi bi-cart-dash"></i>
+            <span class="sidebar-text">รายจ่าย</span>
+        </a>
+        <a class="nav-link sidebar-link @(controller == "Category" ? "active" : "")" asp-controller="Category" asp-action="Index">
+            <i class="bi bi-tags"></i>
+            <span class="sidebar-text">หมวดหมู่</span>
+        </a>
+        <a class="nav-link sidebar-link @(controller == "Budget" ? "active" : "")" asp-controller="Budget" asp-action="Index">
+            <i class="bi bi-pie-chart"></i>
+            <span class="sidebar-text">งบประมาณ</span>
+        </a>
+        <a class="nav-link sidebar-link @(controller == "Debt" ? "active" : "")" asp-controller="Debt" asp-action="Index">
+            <i class="bi bi-credit-card-2-back"></i>
+            <span class="sidebar-text">หนี้สิน</span>
+        </a>
+        <a class="nav-link sidebar-link @(controller == "Report" ? "active" : "")" asp-controller="Report" asp-action="Index">
+            <i class="bi bi-file-earmark-bar-graph"></i>
+            <span class="sidebar-text">รายงาน</span>
+        </a>
+    </nav>
+</aside>
+<div id="sidebarOverlay" class="sidebar-overlay"></div>
